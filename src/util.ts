@@ -191,7 +191,13 @@ export const getFieldDescription = (
 
 /** Escapes a string for safe embedding inside a single-quoted TS string literal. */
 export const escapeSingleQuotedString = (value: string): string => {
-	return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+	return value
+		.replace(/\\/g, '\\\\')
+		.replace(/'/g, "\\'")
+		.replace(/\r/g, '\\r')
+		.replace(/\n/g, '\\n')
+		.replace(/\u2028/g, '\\u2028')
+		.replace(/\u2029/g, '\\u2029')
 }
 
 export const writeTSFile = (
