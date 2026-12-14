@@ -1,8 +1,11 @@
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
 import { getDMMF } from '@prisma/internals'
 import { DMMF } from '@prisma/generator-helper'
 import { PrismaConvertor } from './convertor'
 import { ClassComponent } from './components/class.component'
 import { PrismaClassGeneratorConfig } from './generator'
+import { prettierFormat } from './util'
 
 type SupportedProvider = 'postgresql' | 'mysql' | 'mongodb'
 
@@ -87,6 +90,46 @@ describe('PrismaConvertor#convertField default value handling', () => {
       }
     `)
 		expect(convert(model).echo()).toContain("name: string = 'abc'")
+	})
+
+	it.each([
+		['apostrophe', "O'Brien"],
+		['backslash', 'C:\\new\\folder'],
+		['line breaks', 'first\r\nsecond\nthird\rfourth\u2028fifth\u2029last'],
+	])('round-trips a string default with %s', async (_label, value) => {
+		const tags = ['plain', value]
+		const model = await getModel(`
+      model Foo {
+        id    Int      @id
+        value String   @default(${JSON.stringify(value)})
+        tags  String[] @default(${JSON.stringify(tags)})
+      }
+    `)
+		const output = await prettierFormat(
+			convert(model, { useSwagger: true }).echo(),
+		)
+		const { outputText } = ts.transpileModule(output, {
+			compilerOptions: {
+				module: ts.ModuleKind.CommonJS,
+				experimentalDecorators: true,
+			},
+		})
+
+		const examples: string[] = []
+		const instance: unknown = runInNewContext(
+			`${outputText}
+new exports.Foo()`,
+			{
+				exports: {},
+				ApiProperty: ({ example }: { example?: string }) => {
+					if (example !== undefined) examples.push(example)
+					return () => undefined
+				},
+			},
+		)
+
+		expect(instance).toMatchObject({ value, tags })
+		expect(examples).toEqual([value])
 	})
 
 	it('BigInt 기본값은 BigInt(...)로 감싸진다', async () => {

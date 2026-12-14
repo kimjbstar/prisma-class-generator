@@ -765,14 +765,14 @@ export class PrismaConvertor {
 				} else if (dmmfField.type === 'BigInt') {
 					field.default = `BigInt(${field.default})`
 				} else if (dmmfField.type === 'String') {
-					field.default = `'${field.default}'`
+					field.default = `'${escapeSingleQuotedString(field.default)}'`
 				} else if (dmmfField.type === 'DateTime') {
 					field.default = `new Date('${field.default}')`
 				}
 			} else if (Array.isArray(dmmfField.default)) {
 				if (dmmfField.type === 'String') {
 					field.default = `[${dmmfField.default
-						.map((d) => `'${d}'`)
+						.map((d) => `'${escapeSingleQuotedString(String(d))}'`)
 						.toString()}]`
 				} else {
 					field.default = `[${dmmfField.default.toString()}]`

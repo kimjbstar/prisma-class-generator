@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import fc from 'fast-check'
 import { DMMF } from '@prisma/generator-helper'
 import { PrismaConvertor } from './convertor'
@@ -133,19 +134,17 @@ describe('PrismaConvertor#convertField 기본값 포맷팅 (property-based)', ()
 		)
 	})
 
-	it('String 기본값은 항상 작은따옴표로 감싸진다', () => {
+	it('preserves arbitrary strings as single-quoted defaults', () => {
 		fc.assert(
-			fc.property(
-				fc.string().filter((s) => !s.includes("'")),
-				(value) => {
-					const field = convertField({
-						type: 'String',
-						default: value,
-						hasDefaultValue: true,
-					})
-					expect(field.default).toBe(`'${value}'`)
-				},
-			),
+			fc.property(fc.string(), (value) => {
+				const field = convertField({
+					type: 'String',
+					default: value,
+					hasDefaultValue: true,
+				})
+				expect(field.default).toMatch(/^'.*'$/s)
+				expect(runInNewContext(`(${field.default})`)).toBe(value)
+			}),
 		)
 	})
 
@@ -168,20 +167,17 @@ describe('PrismaConvertor#convertField 기본값 포맷팅 (property-based)', ()
 	// list-scalar defaults (`Int[] @default([1, 2, 3])`) take a separate branch from the
 	// single-value formatting above -- covers Array.isArray(dmmfField.default) for both a
 	// quoted-element type (String) and a bare-element type (Int).
-	it('리스트 String 기본값은 각 원소가 따옴표로 감싸진 배열 리터럴로 나온다', () => {
+
+	it('preserves each string in an array default', () => {
 		fc.assert(
-			fc.property(
-				fc.array(fc.string().filter((s) => !s.includes("'"))),
-				(values) => {
-					const field = convertField({
-						type: 'String',
-						default: values,
-						hasDefaultValue: true,
-					})
-					const expected = `[${values.map((v) => `'${v}'`).toString()}]`
-					expect(field.default).toBe(expected)
-				},
-			),
+			fc.property(fc.array(fc.string()), (values) => {
+				const field = convertField({
+					type: 'String',
+					default: values,
+					hasDefaultValue: true,
+				})
+				expect(runInNewContext(`(${field.default})`)).toEqual(values)
+			}),
 		)
 	})
 
